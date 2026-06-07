@@ -7,6 +7,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from collections import defaultdict
 from dataclasses import dataclass, field
+import io
 import logging
 import typing as tp
 
@@ -15,6 +16,43 @@ from .tagged_block_common import CrdtId, LwwValue
 from .crdt_sequence import CrdtSequence, CrdtSequenceItem
 
 _logger = logging.getLogger(__name__)
+
+
+def read_text(file_or_bytes: tp.Union[tp.BinaryIO, bytes, bytearray]) -> tp.Optional["TextDocument"]:
+    """Read the typed-text content of a `.rm` file as a :class:`TextDocument`.
+
+    Convenience wrapper for the common case: parse the scene tree, pull out
+    the :class:`~rmscene.scene_items.Text` root, build a :class:`TextDocument`.
+    Returns ``None`` if the page has no typed text (e.g. a pure-handwritten
+    page).
+
+    Equivalent to::
+
+        from rmscene import read_tree
+        from rmscene.text import TextDocument
+        tree = read_tree(stream)
+        doc = TextDocument.from_scene_item(tree.root_text) if tree.root_text else None
+
+    Accepts a binary file object or a ``bytes``/``bytearray``.
+
+    Example:
+        >>> with open("page.rm", "rb") as f:
+        ...     doc = read_text(f)
+        >>> if doc:
+        ...     for para in doc.contents:
+        ...         text = "".join(s.s for s in para.contents)
+        ...         print(para.style.value.name, ":", text)
+    """
+    # Import locally to avoid a circular import at module load.
+    from .scene_stream import read_tree
+    if isinstance(file_or_bytes, (bytes, bytearray)):
+        stream: tp.BinaryIO = io.BytesIO(file_or_bytes)
+    else:
+        stream = file_or_bytes
+    tree = read_tree(stream)
+    if tree.root_text is None:
+        return None
+    return TextDocument.from_scene_item(tree.root_text)
 
 
 def expand_text_item(

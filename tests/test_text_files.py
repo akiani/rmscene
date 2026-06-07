@@ -3,7 +3,7 @@ from io import BytesIO
 from pathlib import Path
 from rmscene.scene_stream import *
 from rmscene.scene_items import Text, ParagraphStyle
-from rmscene.text import TextDocument, CrdtStr
+from rmscene.text import TextDocument, CrdtStr, read_text
 
 DATA_PATH = Path(__file__).parent / "data"
 
@@ -99,3 +99,33 @@ def test_simple_text_document():
     )
 
     assert _hex_lines(output_buf.getvalue()) == _hex_lines(expected)
+
+
+# --- read_text() convenience wrapper -----------------------------------------
+
+def test_read_text_from_file_object():
+    """read_text() accepts a binary file object."""
+    with open(DATA_PATH / "Normal_AB.rm", "rb") as f:
+        doc = read_text(f)
+    assert doc is not None
+    assert formatted_lines(doc) == [(ParagraphStyle.PLAIN, "AB")]
+
+
+def test_read_text_from_bytes():
+    """read_text() also accepts a bytes/bytearray."""
+    data = (DATA_PATH / "Bold_Heading_Bullet_Normal.rm").read_bytes()
+    doc = read_text(data)
+    assert doc is not None
+    assert formatted_lines(doc) == [
+        (ParagraphStyle.BOLD, "A"),
+        (ParagraphStyle.HEADING, "new line"),
+        (ParagraphStyle.BULLET, "B is a letter of the alphabet"),
+        (ParagraphStyle.PLAIN, "C"),
+    ]
+
+
+def test_read_text_handwritten_returns_none():
+    """A pure-handwritten page (no RootTextBlock) returns None, not an exception."""
+    with open(DATA_PATH / "Lines_v2.rm", "rb") as f:
+        doc = read_text(f)
+    assert doc is None
